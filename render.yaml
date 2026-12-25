@@ -1,0 +1,47 @@
+services:
+  - type: keyvalue
+    name: tomato-redis
+    region: singapore
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+
+  - type: web
+    name: tomato-ai-platform
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn tomato.allinone:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-redis
+          property: connectionString
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: PLATFORM_KEY
+        generateValue: true
+      - key: AGENT_KEY
+        generateValue: true
+      - key: GATEWAY_URL
+        value: http://127.0.0.1:10000
+      - key: CONTROL_URL
+        value: http://127.0.0.1:10000
+      - key: EVAL_HOOKS
+        value: "0"
+      - key: MOCK_PROVIDERS
+        value: "0"
+      - key: REDIS_MAX_CONNECTIONS
+        value: "40"
+      - key: TRACE_STREAM_MAXLEN
+        value: "5000"

@@ -1,21 +1,34 @@
 {
   "usd_to_inr": 88.0,
-  "embedding": {"provider": "gemini", "model": "gemini-embedding-001"},
+  "embedding": {
+    "provider": "gemini",
+    "model": "gemini-embedding-001"
+  },
   "providers": {
-    "groq": {
-      "base_url": "https://api.groq.com/openai/v1",
-      "key_env": "GROQ_API_KEY",
+    "openrouter": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "key_env": "OPENROUTER_API_KEY",
       "models": [
-        {"id": "openai/gpt-oss-20b", "usd_in": 0.17, "usd_out": 0.36, "quality": 6, "latency_ms": 400},
-        {"id": "openai/gpt-oss-120b", "usd_in": 0.33, "usd_out": 0.71, "quality": 8, "latency_ms": 800}
+        {
+          "id": "openrouter/free",
+          "usd_in": 0.0,
+          "usd_out": 0.0,
+          "quality": 7,
+          "latency_ms": 1500
+        }
       ]
     },
     "gemini": {
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
       "key_env": "GEMINI_API_KEY",
       "models": [
-        {"id": "gemini-3.5-flash-lite", "usd_in": 0.30, "usd_out": 2.50, "quality": 7, "latency_ms": 700},
-        {"id": "gemini-3.8-flash", "usd_in": 1.50, "usd_out": 7.50, "quality": 9, "latency_ms": 1200}
+        {
+          "id": "gemini-3.5-flash-lite",
+          "usd_in": 0.3,
+          "usd_out": 2.5,
+          "quality": 7,
+          "latency_ms": 700
+        }
       ]
     }
   }

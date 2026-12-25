@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import secrets
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import asyncpg
 import redis.asyncio as aioredis
@@ -24,15 +25,29 @@ class State:
 state = State()
 
 
+def asyncpg_dsn(url: str) -> str:
+    """Remove libpq-only query options that asyncpg does not understand.
+
+    Neon may include ``channel_binding=require`` in its copyable connection
+    string. asyncpg negotiates TLS itself and does not need this libpq option.
+    """
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if k.lower() != "channel_binding"]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
 def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 async def connect():
-    state.redis = aioredis.from_url(REDIS_URL, decode_responses=True, max_connections=500)
+    redis_max_connections = int(os.getenv("REDIS_MAX_CONNECTIONS", "40"))
+    state.redis = aioredis.from_url(REDIS_URL, decode_responses=True,
+                                   max_connections=redis_max_connections)
     for attempt in range(30):
         try:
-            state.db = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=20)
+            state.db = await asyncpg.create_pool(asyncpg_dsn(DATABASE_URL), min_size=1, max_size=20)
             break
         except (OSError, asyncpg.PostgresError):
             if attempt == 29:

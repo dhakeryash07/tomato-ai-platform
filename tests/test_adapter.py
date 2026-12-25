@@ -7,17 +7,17 @@ from tomato import providers
 
 
 def run(handler, streaming, monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setenv("TEST_PROVIDER_KEY", "x")
     monkeypatch.setattr(providers, "MOCK", False)
-    monkeypatch.setitem(providers.CONFIG["providers"], "groq",
-                        {"base_url": "http://fake/v1", "key_env": "GROQ_API_KEY", "models": []})
+    monkeypatch.setitem(providers.CONFIG["providers"], "fake-provider",
+                        {"base_url": "http://fake/v1", "key_env": "TEST_PROVIDER_KEY", "models": []})
     monkeypatch.setattr(providers, "client", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
     async def go():
         payload = {"model": "m", "messages": []}
         if streaming:
-            return [c async for c in providers.stream("groq", payload)]
-        return await providers.complete("groq", payload)
+            return [c async for c in providers.stream("fake-provider", payload)]
+        return await providers.complete("fake-provider", payload)
 
     try:
         return asyncio.run(go())

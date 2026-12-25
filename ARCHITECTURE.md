@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   C[Clients / refund agent] --> G[Gateway]
-  G --> P[Groq / Gemini]
+  G --> P[OpenRouter free router / Gemini]
   G <--> R[(Redis: limits, budgets, cache, breaker, streams)]
   G --> DB[(Postgres)]
   A[Control plane + UI] --> DB
@@ -15,7 +15,7 @@ flowchart LR
   E --> G
 ```
 
-With Docker Compose each box is its own container. On free hosting `tomato/allinone.py` runs them in one process.
+With Docker Compose each service runs in its own container. For a small Render hobby deployment, `tomato/allinone.py` mounts the gateway, control API/UI, and refund agent into one ASGI process and runs the trace, evaluation, and shadow loops as supervised background tasks. The MCP component remains a stdio client/server command (`python -m tomato.mcp_server`) and is not exposed as an HTTP service.
 
 ## Hot path
 auth (2 s cache) → rate limit → prompt render → topic check → PII redaction → cache → budget reservation → provider → settle.

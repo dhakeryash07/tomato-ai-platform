@@ -14,6 +14,7 @@ from . import cache, common, guardrails, limits, providers, routing
 from .common import state
 
 ATTEMPTS_PER_PROVIDER = 2
+TRACE_STREAM_MAXLEN = int(__import__("os").getenv("TRACE_STREAM_MAXLEN", "200000"))
 _tasks: set = set()
 _prompt_cache: dict = {}
 _team_cache: dict = {}  # 2 s: revocations and budget edits apply almost at once
@@ -94,7 +95,8 @@ async def render_prompt(ref):
 
 async def emit(trace):
     try:
-        await state.redis.xadd("traces", {"data": json.dumps(trace)}, maxlen=200_000, approximate=True)
+        await state.redis.xadd("traces", {"data": json.dumps(trace)},
+                              maxlen=TRACE_STREAM_MAXLEN, approximate=True)
     except Exception as exc:  # tracing must never fail a request
         print("trace dropped:", type(exc).__name__)
 

@@ -86,11 +86,24 @@ async def shadow_loop(client):
                     SequenceMatcher(None, job["primary_text"], text).ratio() if ok else 0.0, ok)
 
 
+async def run_eval_loop(client):
+    """Run evaluation jobs using the shared application connections."""
+    await eval_loop(client)
+
+
+async def run_shadow_loop(client):
+    """Run shadow jobs using the shared application connections."""
+    await shadow_loop(client)
+
+
 async def main():
     await common.connect()
-    await common.bootstrap_service_teams()
-    async with httpx.AsyncClient(timeout=90) as client:
-        await asyncio.gather(eval_loop(client), shadow_loop(client))
+    try:
+        await common.bootstrap_service_teams()
+        async with httpx.AsyncClient(timeout=90) as client:
+            await asyncio.gather(eval_loop(client), shadow_loop(client))
+    finally:
+        await common.close()
 
 
 if __name__ == "__main__":

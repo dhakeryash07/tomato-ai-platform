@@ -26,16 +26,21 @@ async def save(entries):
         await state.redis.xack("traces", "writers", *ids)
 
 
-async def main():
-    await common.connect()
-    me = socket.gethostname()
+async def ensure_group():
+    """Recreate the consumer group if the free Redis instance restarts."""
     try:
         await state.redis.xgroup_create("traces", "writers", id="0", mkstream=True)
     except redis.exceptions.ResponseError as exc:
         if "BUSYGROUP" not in str(exc):
             raise
+
+
+async def run_loop():
+    """Run the trace consumer using the shared application connections."""
+    me = socket.gethostname()
     while True:
         try:
+            await ensure_group()
             stale = await state.redis.xautoclaim("traces", "writers", me, 30_000, count=100)
             await save([e for e in stale[1] if e[1]])
             batch = await state.redis.xreadgroup("writers", me, {"traces": ">"}, count=200, block=1000)
@@ -44,6 +49,14 @@ async def main():
         except Exception as exc:
             print("trace worker error:", exc)
             await asyncio.sleep(2)
+
+
+async def main():
+    await common.connect()
+    try:
+        await run_loop()
+    finally:
+        await common.close()
 
 
 if __name__ == "__main__":

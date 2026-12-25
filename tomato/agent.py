@@ -103,5 +103,5 @@ async def page():
     return """<!doctype html><meta charset=utf-8><title>Refund agent</title><h2>Tomato refund agent</h2>
 <input id=t type=password placeholder="Demo (admin) token"><br><textarea id=m rows=4 cols=60>Order ORD-1001 arrived cold, please refund.</textarea><br>
 <button onclick="go()">Send</button><pre id=o style="white-space:pre-wrap"></pre><script>
-async function go(){o.textContent='...';const r=await fetch('/refund',{method:'POST',headers:{'Content-Type':'application/json','x-demo-token':t.value},body:JSON.stringify({message:m.value})});o.textContent=JSON.stringify(await r.json(),null,2)}
+async function go(){o.textContent='...';const prefix=location.pathname.startsWith('/agent')?'/agent':'';const r=await fetch(prefix+'/refund',{method:'POST',headers:{'Content-Type':'application/json','x-demo-token':t.value},body:JSON.stringify({message:m.value})});o.textContent=JSON.stringify(await r.json(),null,2)}
 </script>"""
