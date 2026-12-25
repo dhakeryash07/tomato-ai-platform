@@ -1,0 +1,17 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: End to end with mock providers
+        run: |
+          printf 'MOCK_PROVIDERS=1\nEVAL_HOOKS=1\nADMIN_TOKEN=admin-dev\nPLATFORM_KEY=tk-p\nAGENT_KEY=tk-a\n' > .env
+          docker compose up -d --build
+          for i in $(seq 60); do curl -sf localhost:8000/healthz && curl -sf localhost:8001/ >/dev/null && curl -sf localhost:8002/ >/dev/null && break; sleep 2; done
+          python tests/e2e.py || (docker compose logs; exit 1)

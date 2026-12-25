@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato AI Platform</title>
+<style>
+ body{font:14px system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px}
+ h1{color:#c62828} section{margin:24px 0} table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+ td,th{border:1px solid #ddd;padding:4px 8px;text-align:left;vertical-align:top;max-width:320px;overflow-wrap:anywhere}
+ textarea{width:100%;height:110px;font-family:monospace} input,button{padding:6px;margin:2px}
+</style>
+<h1>Tomato AI Platform</h1>
+<input id="token" type="password" placeholder="Admin token"><button onclick="load()">Load</button>
+<pre id="msg"></pre>
+<section><h2>Last 24 hours</h2><table id="summary"></table></section>
+<section><h2>Spend by team</h2><table id="spend"></table></section>
+<section><h2>A/B results</h2><table id="ab"></table></section>
+<section><h2>Recent traces</h2><table id="traces"></table></section>
+<section><h2>Teams, budgets and policies</h2><table id="teams"></table></section>
+<section><h2>Prompts</h2><table id="prompts"></table></section>
+<section><h2>Eval runs</h2><table id="evals"></table></section>
+<section><h2>Shadow comparison</h2><table id="shadow"></table></section>
+<section><h2>Admin action</h2>
+ <select id="action"></select><br><textarea id="body"></textarea><button onclick="run()">Run</button>
+</section>
+<script>
+const actions = {
+ "Create team": ["POST","/api/teams",{name:"search",rpm:60,budget_inr:500,blocked_topics:["politics"]}],
+ "Update team (change id in path)": ["PATCH","/api/teams/1",{budget_inr:1000,policies:{default:"cheapest",support:"quality"},cache_threshold:0.95,cache_ttl:3600,experiments:{}}],
+ "New key": ["POST","/api/teams/1/keys?rpm=60",null],
+ "Revoke team keys": ["DELETE","/api/teams/1/keys",null],
+ "New prompt version": ["POST","/api/prompts",{name:"support",template:"You are {{brand}} support. Be brief."}],
+ "Promote prompt": ["POST","/api/prompts/support/promote/1",null],
+ "Start eval": ["POST","/api/evals",{prompt:"support",versions:[1,2],models:["openai/gpt-oss-20b","gemini-3.5-flash-lite"],cases:[{input:"What is 2+2?",expected:"4",variables:{brand:"Tomato"}}]}]
+};
+const $ = id => document.getElementById(id);
+for (const name in actions) $("action").add(new Option(name));
+const show = () => { const [m,p,b] = actions[$("action").value];
+  $("body").value = m + " " + p + "\n" + (b ? JSON.stringify(b,null,1) : ""); };
+$("action").onchange = show; show();
+async function call(method, path, body) {
+  const r = await fetch(path, {method, body, headers:{Authorization:"Bearer "+$("token").value,"Content-Type":"application/json"}});
+  const data = await r.json();
+  if (!r.ok) throw new Error(JSON.stringify(data));
+  return data;
+}
+function table(id, data) {
+  const t = $(id); t.replaceChildren();
+  if (!data.length) { t.insertRow().insertCell().textContent = "No data"; return; }
+  const head = t.insertRow();
+  for (const k in data[0]) head.appendChild(document.createElement("th")).textContent = k;
+  for (const row of data) { const tr = t.insertRow();
+    for (const v of Object.values(row))   // textContent only: trace text is untrusted
+      tr.insertCell().textContent = (typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0,400); }
+}
+async function load() {
+  try {
+    const d = await call("GET","/api/dashboard");
+    table("summary",[d.summary]); table("spend",d.spend_by_team); table("ab",d.ab);
+    for (const id of ["traces","teams","prompts","evals","shadow"]) table(id, await call("GET","/api/"+id));
+    $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = e.message; }
+}
+async function run() {
+  const [line, ...rest] = $("body").value.split("\n");
+  const [method, path] = line.split(" ");
+  try { const out = await call(method, path, rest.join("\n").trim() || undefined);
+    await load(); $("msg").textContent = JSON.stringify(out); }
+  catch (e) { $("msg").textContent = e.message; }
+}
+</script>
